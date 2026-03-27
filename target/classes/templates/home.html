@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+
+<html xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <title>Coronavirus Tracker Application</title>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8" />
+    <link rel="stylesheet" href="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/css/bootstrap.min.css" integrity="sha384-Vkoo8x4CGsO3+Hhxv8T/Q5PaXtkKtu6ug5TOeNV6gBiFeWPGFN9MuhOf23Q9Ifjh" crossorigin="anonymous">
+</head>
+
+<body>
+<div class="container-fluid p-0 shadow-sm mb-4">
+    <img th:src="@{/images/covid-19-image.png}" class="img-fluid w-100" style="max-height: 350px; object-fit: cover; object-position: center;" alt="COVID-19 Tracker Banner">
+</div>
+
+<div class="container">
+    <div class="d-flex justify-content-between align-items-center mb-3">
+        <div>
+            <h1 class="font-weight-bold">Coronavirus Tracker Application</h1>
+            <p class="text-muted">This application lists the current number of cases reported across the globe</p>
+        </div>
+        <button class="btn btn-primary btn-lg" data-toggle="modal" data-target="#mapModal">🌎 World Map</button>
+    </div>
+
+<div class="jumbotron">
+    <h1 class="display-4" th:text="${totalReportedCases}"></h1>
+    <p class="lead">Total cases reported as of today</p>
+    <hr class="my-4">
+    <p>
+        <span>New cases reported since previous day:</span>
+        <span th:text="${totalNewCases}"></span>
+    </p>
+
+</div>
+
+    <table class="table">
+        <thead class="thead-dark">
+        <tr>
+            <th>State</th>
+            <th>Flag</th>
+            <th>Country</th>
+            <th>Total cases reported</th>
+            <th>Changes since last day</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="locationStat : ${locationStats}">
+            <td th:text="${locationStat.state}"></td>
+            <td>
+                <img th:if="${locationStat.flagUrl != null && !locationStat.flagUrl.isEmpty()}" th:src="${locationStat.flagUrl}" alt="Flag" style="max-width: 40px; border: 1px solid #eee;" />
+            </td>
+            <td th:text="${locationStat.country}"></td>
+            <td th:text="${locationStat.latestTotalCases}">0</td>
+            <td th:text="${locationStat.diffFromPrevDay}">0</td>
+        </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- World Map Modal -->
+<div class="modal fade" id="mapModal" tabindex="-1" role="dialog" aria-labelledby="mapModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-xl" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="mapModalLabel">Global COVID-19 Map</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <div class="modal-body">
+                <div id="regions_div" style="width: 100%; height: 600px;"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Scripts for Bootstrap, jQuery, Google Charts, and mapping logic -->
+<script src="https://code.jquery.com/jquery-3.4.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.0/dist/umd/popper.min.js"></script>
+<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.4.1/js/bootstrap.min.js"></script>
+<script type="text/javascript" src="https://www.gstatic.com/charts/loader.js"></script>
+<script type="text/javascript">
+    google.charts.load('current', {
+        'packages':['geochart'],
+    });
+
+    $('#mapModal').on('shown.bs.modal', function () {
+        drawRegionsMap();
+    });
+
+    function drawRegionsMap() {
+        document.getElementById('regions_div').innerHTML = '<div class="text-center mt-5"><div class="spinner-border text-primary" role="status"></div><p class="mt-2">Loading global data...</p></div>';
+        
+        fetch('https://disease.sh/v3/covid-19/countries')
+            .then(response => response.json())
+            .then(data => {
+                var chartData = new google.visualization.DataTable();
+                chartData.addColumn('string', 'Country');
+                chartData.addColumn('number', 'Total Cases');
+                chartData.addColumn({type: 'string', role: 'tooltip', p: {html: true}});
+                
+                let rows = [];
+                data.forEach(c => {
+                    let tooltipHtml = '<div style="padding:10px; font-family:Arial; font-size:14px;">' +
+                                      '<b>' + c.country + '</b><hr style="margin:5px 0;" />' +
+                                      'Cases: <b>' + c.cases.toLocaleString() + '</b><br/>' +
+                                      'Deaths: <b style="color:red;">' + c.deaths.toLocaleString() + '</b><br/>' +
+                                      'Recovered: <b style="color:green;">' + c.recovered.toLocaleString() + '</b>' +
+                                      '</div>';
+                    rows.push([c.country, c.cases, tooltipHtml]);
+                });
+                chartData.addRows(rows);
+
+                var options = {
+                    colorAxis: {colors: ['#ffebee', '#c62828']}, // Heatmap colors
+                    backgroundColor: '#e0f7fa',  // Ocean background color
+                    datalessRegionColor: '#eeeeee',
+                    defaultColor: '#f5f5f5',
+                    tooltip: { isHtml: true } // Enable custom HTML tooltips
+                };
+
+                var chart = new google.visualization.GeoChart(document.getElementById('regions_div'));
+                chart.draw(chartData, options);
+            })
+            .catch(error => {
+                console.error('Error fetching map data: ', error);
+                document.getElementById('regions_div').innerHTML = '<div class="alert alert-danger">Error loading map data.</div>';
+            });
+    }
+</script>
+</body>
+
+</html>

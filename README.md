@@ -1,1 +1,1 @@
-# Coronavirus-Tracker-Application-Spring-Boot
+# Covid19-Springdata-project
